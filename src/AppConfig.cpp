@@ -32,10 +32,12 @@ void ConfigManager::load()
 
     // --- Sensores ---
     for (int i = 0; i < 4; i++) {
-        String pprKey = "ppr" + String(i + 1);
-        String toKey = "to" + String(i + 1);
+        String pprKey  = "ppr"  + String(i + 1);
+        String toKey   = "to"   + String(i + 1);
+        String modeKey = "mode" + String(i + 1);
         config.pulsesPerRevolution[i] = ok ? prefs.getUShort(pprKey.c_str(), DEFAULT_PULSES_PER_REVOLUTION) : DEFAULT_PULSES_PER_REVOLUTION;
         config.sensorTimeout[i]       = ok ? prefs.getULong(toKey.c_str(), DEFAULT_SENSOR_TIMEOUT) : DEFAULT_SENSOR_TIMEOUT;
+        config.rpmModeEnabled[i]      = ok ? prefs.getBool(modeKey.c_str(), DEFAULT_RPM_MODE_ENABLED) : DEFAULT_RPM_MODE_ENABLED;
     }
     config.sensorUpdateRate    = ok ? prefs.getUShort("sens_rate",    DEFAULT_SENSOR_UPDATE_RATE)     : DEFAULT_SENSOR_UPDATE_RATE;
     config.sensorDebounceBase  = ok ? prefs.getUShort("sens_deb",     DEFAULT_SENSOR_DEBOUNCE_BASE)   : DEFAULT_SENSOR_DEBOUNCE_BASE;
@@ -93,10 +95,12 @@ void ConfigManager::save()
     prefs.putString("op_pin",    config.operatorPin);
     prefs.putString("adm_pin",   config.adminPin);
     for (int i = 0; i < 4; i++) {
-        String pprKey = "ppr" + String(i + 1);
-        String toKey = "to" + String(i + 1);
-        prefs.putUShort(pprKey.c_str(), config.pulsesPerRevolution[i]);
-        prefs.putULong(toKey.c_str(),   config.sensorTimeout[i]);
+        String pprKey  = "ppr"  + String(i + 1);
+        String toKey   = "to"   + String(i + 1);
+        String modeKey = "mode" + String(i + 1);
+        prefs.putUShort(pprKey.c_str(),  config.pulsesPerRevolution[i]);
+        prefs.putULong(toKey.c_str(),    config.sensorTimeout[i]);
+        prefs.putBool(modeKey.c_str(),   config.rpmModeEnabled[i]);
     }
     prefs.putUShort("sens_rate", config.sensorUpdateRate);
     prefs.putUShort("sens_deb",  config.sensorDebounceBase);
@@ -145,10 +149,12 @@ void ConfigManager::toJson(JsonDocument &doc, bool includePins) const
 
     // Sensores
     for (int i = 0; i < 4; i++) {
-        String pprKey = "ppr" + String(i + 1);
-        String toKey = "timeout" + String(i + 1);
-        doc[pprKey] = config.pulsesPerRevolution[i];
-        doc[toKey]  = config.sensorTimeout[i];
+        String pprKey  = "ppr"     + String(i + 1);
+        String toKey   = "timeout" + String(i + 1);
+        String modeKey = "rpmMode" + String(i + 1);
+        doc[pprKey]  = config.pulsesPerRevolution[i];
+        doc[toKey]   = config.sensorTimeout[i];
+        doc[modeKey] = config.rpmModeEnabled[i];
     }
     doc["sensorUpdateRate"]    = config.sensorUpdateRate;
     doc["sensorDebounceBase"]  = config.sensorDebounceBase;
@@ -190,12 +196,15 @@ bool ConfigManager::fromJson(JsonVariant &json)
 
     // --- Sensores ---
     for (int i = 0; i < 4; i++) {
-        String pprKey = "ppr" + String(i + 1);
-        String toKey = "timeout" + String(i + 1);
+        String pprKey  = "ppr"     + String(i + 1);
+        String toKey   = "timeout" + String(i + 1);
+        String modeKey = "rpmMode" + String(i + 1);
         if (obj.containsKey(pprKey))
             config.pulsesPerRevolution[i] = obj[pprKey] | config.pulsesPerRevolution[i];
         if (obj.containsKey(toKey))
             config.sensorTimeout[i] = obj[toKey] | config.sensorTimeout[i];
+        if (obj.containsKey(modeKey))
+            config.rpmModeEnabled[i] = obj[modeKey] | config.rpmModeEnabled[i];
     }
     if (obj.containsKey("sensorUpdateRate"))
         config.sensorUpdateRate = obj["sensorUpdateRate"] | config.sensorUpdateRate;

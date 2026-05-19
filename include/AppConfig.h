@@ -20,6 +20,7 @@ struct AppConfig
     uint16_t sensorUpdateRate;        // ms entre cálculos de RPM
     uint16_t sensorDebounceBase;      // ms de debounce (base, antes de /PPR)
     bool     sensorSimEnabled;
+    bool     rpmModeEnabled[4];       // Habilita o filtro de moda (3 últimas leituras) por sensor
 
     // --- API / JSON ---
     uint16_t jsonUpdateRate;       // ms entre atualizações do buffer JSON

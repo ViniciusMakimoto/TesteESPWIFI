@@ -3,12 +3,20 @@
 #include <ArduinoJson.h>
 #include "Config.h"
 
+// Número de amostras mantidas pelo filtro de moda por sensor
+#define RPM_MODE_HISTORY_SIZE 3
+
 // Estrutura para armazenar os dados de cada sensor
 struct SensorState
 {
     volatile unsigned long periodInMicros;
     volatile unsigned long lastInterruptTime;
     float rpm;
+
+    // Buffer circular para o filtro de moda (usado apenas se habilitado por sensor)
+    float    rpmHistory[RPM_MODE_HISTORY_SIZE];
+    uint8_t  rpmHistoryIdx;   // próxima posição de escrita no buffer
+    uint8_t  rpmHistoryCount; // quantas amostras válidas já foram registradas
 };
 
 class RpmSensors

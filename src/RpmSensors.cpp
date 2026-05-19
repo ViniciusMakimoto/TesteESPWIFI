@@ -19,9 +19,15 @@ void RpmSensors::begin()
         {
             pinMode(sensorPins[i], INPUT_PULLUP);
             attachInterrupt(digitalPinToInterrupt(sensorPins[i]), isrFuncs[i], RISING);
-            sensorStates[i].periodInMicros = 0;
+            sensorStates[i].periodInMicros  = 0;
             sensorStates[i].lastInterruptTime = 0;
-            sensorStates[i].rpm = 0.0;
+            sensorStates[i].rpm             = 0.0;
+
+            // Inicializa buffer de histórico do filtro de moda
+            sensorStates[i].rpmHistoryIdx   = 0;
+            sensorStates[i].rpmHistoryCount = 0;
+            for (int j = 0; j < RPM_MODE_HISTORY_SIZE; j++)
+                sensorStates[i].rpmHistory[j] = 0.0f;
         }
     }
 }
@@ -52,21 +58,71 @@ void RpmSensors::update()
 
             for (int i = 0; i < 4; i++)
             {
+                float rawRpm = 0.0f;
+
                 // Verifica o tempo limite específico do sensor para assumir que o motor parou (0 RPM)
                 unsigned long timeoutMicros = appConfigMgr.config.sensorTimeout[i] * 1000UL;
                 if (currentMicros - lastIntArray[i] > timeoutMicros)
                 {
-                    sensorStates[i].rpm = 0.0;
+                    rawRpm = 0.0f;
                 }
                 else if (periodArray[i] > 0)
                 {
                     // Cálculo da frequência (Hz) = 1.000.000 / período (us)
-                    float freqHz = 1000000.0 / periodArray[i];
-                    sensorStates[i].rpm = (freqHz / appConfigMgr.config.pulsesPerRevolution[i]) * 60.0;
+                    float freqHz = 1000000.0f / periodArray[i];
+                    rawRpm = (freqHz / appConfigMgr.config.pulsesPerRevolution[i]) * 60.0f;
+                }
+
+                // --- Filtro de Moda (opcional por sensor) ---
+                if (appConfigMgr.config.rpmModeEnabled[i])
+                {
+                    // Se o RPM caiu a zero, reseta o buffer para evitar atraso na detecção de parada
+                    if (rawRpm == 0.0f)
+                    {
+                        sensorStates[i].rpmHistoryIdx   = 0;
+                        sensorStates[i].rpmHistoryCount = 0;
+                        for (int j = 0; j < RPM_MODE_HISTORY_SIZE; j++)
+                            sensorStates[i].rpmHistory[j] = 0.0f;
+                        sensorStates[i].rpm = 0.0f;
+                    }
+                    else
+                    {
+                        // Insere no buffer circular
+                        uint8_t idx = sensorStates[i].rpmHistoryIdx;
+                        sensorStates[i].rpmHistory[idx] = rawRpm;
+                        sensorStates[i].rpmHistoryIdx = (idx + 1) % RPM_MODE_HISTORY_SIZE;
+                        if (sensorStates[i].rpmHistoryCount < RPM_MODE_HISTORY_SIZE)
+                            sensorStates[i].rpmHistoryCount++;
+
+                        // Calcula a "moda" para valores contínuos:
+                        // Ordena as N amostras válidas e retorna a mediana,
+                        // que representa o valor central ignorando picos extremos.
+                        uint8_t count = sensorStates[i].rpmHistoryCount;
+                        float sorted[RPM_MODE_HISTORY_SIZE];
+                        for (int j = 0; j < count; j++)
+                            sorted[j] = sensorStates[i].rpmHistory[j];
+
+                        // Ordenação por inserção (leve — apenas 3 elementos)
+                        for (int a = 1; a < count; a++)
+                        {
+                            float key = sorted[a];
+                            int b = a - 1;
+                            while (b >= 0 && sorted[b] > key)
+                            {
+                                sorted[b + 1] = sorted[b];
+                                b--;
+                            }
+                            sorted[b + 1] = key;
+                        }
+
+                        // Mediana: elemento central do vetor ordenado
+                        sensorStates[i].rpm = sorted[count / 2];
+                    }
                 }
                 else
                 {
-                    sensorStates[i].rpm = 0.0;
+                    // Modo direto (sem filtro): comportamento original
+                    sensorStates[i].rpm = rawRpm;
                 }
             }
         }
